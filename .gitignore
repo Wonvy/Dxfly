@@ -1,0 +1,17 @@
+# OS / editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local caches and temporary files
+node_modules/
+dist/
+coverage/
+*.log
+*.tmp
+*.bak
+
+# Locally opened/exported CAD files
+*.dxf
+!examples/*.dxf

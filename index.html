@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DXF 本地看图</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-mode="preview">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">D</span><span>DXF 本地看图</span></div>
+    <div class="mode-switch" role="group" aria-label="工作模式">
+      <button id="previewMode" class="mode-button active">预览</button>
+      <button id="editMode" class="mode-button">编辑</button>
+    </div>
+    <div class="file-actions">
+      <label class="button primary" for="fileInput">打开 DXF</label>
+      <input id="fileInput" type="file" accept=".dxf,text/plain" hidden />
+      <button id="newBtn" class="button edit-only">新建</button>
+      <button id="fitBtn" class="button" title="显示全部 (F)">显示全部</button>
+      <button id="undoBtn" class="button edit-only" title="撤销 (Ctrl+Z)" disabled>撤销</button>
+      <button id="redoBtn" class="button edit-only" title="重做 (Ctrl+Y)" disabled>重做</button>
+      <button id="saveBtn" class="button save-button edit-only" disabled>保存 DXF</button>
+    </div>
+    <div id="fileName" class="file-name">尚未打开文件</div>
+  </header>
+
+  <main class="workspace">
+    <aside class="toolbar" aria-label="工具栏">
+      <div class="tool-group-label">查看与测量</div>
+      <button class="tool active" data-tool="pan" title="平移 (H)"><span>✥</span><small>平移</small></button>
+      <button class="tool" data-tool="distance" title="距离 (D)"><span>↔</span><small>距离</small></button>
+      <button class="tool" data-tool="polyline" title="连续长度 (L)"><span>⌁</span><small>连续</small></button>
+      <button class="tool" data-tool="angle" title="角度 (A)"><span>∠</span><small>角度</small></button>
+      <button class="tool" data-tool="area" title="面积 (R)"><span>▱</span><small>面积</small></button>
+      <button class="tool" data-tool="quick" title="快速测量 (Q)"><span>⚡</span><small>快测</small></button>
+      <div class="tool-separator"></div>
+      <div class="tool-group-label edit-only">绘图与编辑</div>
+      <button class="tool edit-only" data-tool="select" title="选择实体 (S)"><span>⌖</span><small>选择</small></button>
+      <button class="tool edit-only" data-tool="vertex-edit" title="编辑顶点 (V)"><span>◇</span><small>顶点</small></button>
+      <button class="tool edit-only" data-tool="draw-line" title="绘制直线"><span>╱</span><small>直线</small></button>
+      <button class="tool edit-only" data-tool="draw-poly" title="绘制多段线"><span>⌁</span><small>多段线</small></button>
+      <button class="tool edit-only" data-tool="draw-rect" title="绘制矩形"><span>□</span><small>矩形</small></button>
+      <button class="tool edit-only" data-tool="draw-circle" title="绘制圆"><span>○</span><small>圆</small></button>
+      <button class="tool edit-only" data-tool="draw-text" title="添加文字"><span>T</span><small>文字</small></button>
+      <button id="deleteBtn" class="tool edit-only" title="删除选中实体 (Delete)"><span>⌫</span><small>删除</small></button>
+      <div class="tool-separator edit-only"></div>
+      <div class="tool-group-label">操作</div>
+      <button id="clearBtn" class="tool" title="清除测量 (C)"><span>×</span><small>清除</small></button>
+    </aside>
+
+    <section id="viewer" class="viewer">
+      <canvas id="canvas"></canvas>
+      <div id="dropZone" class="empty-state">
+        <div class="file-icon">DXF</div>
+        <h1>打开或拖入 DXF 文件</h1>
+        <p>文件只在你的浏览器中处理，不会上传</p>
+        <label class="button primary large" for="fileInput">选择文件</label>
+      </div>
+      <div id="hint" class="hint">滚轮缩放 · 按住鼠标中键平移</div>
+      <div class="snap-control">
+        <label class="snap-master" title="对象捕捉 (F3)"><input id="snapEnabled" type="checkbox" checked><span>捕捉</span></label>
+        <button id="snapMenuBtn" class="snap-menu-button" title="捕捉设置">⌄</button>
+        <div id="snapMenu" class="snap-menu" hidden>
+          <div class="snap-menu-title">对象捕捉设置 <span>F3 总开关</span></div>
+          <label><input type="checkbox" data-snap="endpoint" checked><span class="snap-symbol square"></span>端点</label>
+          <label><input type="checkbox" data-snap="midpoint" checked><span class="snap-symbol triangle"></span>中点</label>
+          <label><input type="checkbox" data-snap="center" checked><span class="snap-symbol circle"></span>圆心</label>
+          <label><input type="checkbox" data-snap="quadrant" checked><span class="snap-symbol diamond"></span>象限点</label>
+          <label><input type="checkbox" data-snap="intersection" checked><span class="snap-symbol cross"></span>交点</label>
+          <label><input type="checkbox" data-snap="nearest" checked><span class="snap-symbol near"></span>最近点</label>
+          <label><input type="checkbox" data-snap="node" checked><span class="snap-symbol dot"></span>节点</label>
+        </div>
+      </div>
+      <div id="coordinates" class="coordinates">X 0.000&nbsp;&nbsp;Y 0.000</div>
+    </section>
+
+    <div id="panelResizer" class="panel-resizer" title="拖动调整面板宽度"></div>
+    <aside class="panel">
+      <section>
+        <div class="panel-title">图纸</div>
+        <dl class="stats">
+          <div><dt>实体</dt><dd id="entityCount">—</dd></div>
+          <div><dt>范围</dt><dd id="drawingSize">—</dd></div>
+          <div><dt>单位</dt><dd id="drawingUnit">—</dd></div>
+        </dl>
+      </section>
+      <section class="layers-section">
+        <div class="panel-title"><span>图层 <em id="layerCount"></em></span><span id="visibleLayerCount" class="layer-summary"></span></div>
+        <div class="layer-controls">
+          <input id="layerSearch" class="layer-search" type="search" placeholder="搜索图层…" autocomplete="off" />
+          <div class="layer-actions">
+            <button id="showLayers" class="mini-button">全显</button>
+            <button id="hideLayers" class="mini-button">全隐</button>
+            <button id="invertLayers" class="mini-button">反选</button>
+            <button id="addLayer" class="mini-button edit-only">+ 图层</button>
+          </div>
+        </div>
+        <div id="layers" class="layers"><div class="muted">打开图纸后显示</div></div>
+      </section>
+      <section class="properties-section edit-only">
+        <div class="panel-title"><span>属性</span><span><span id="selectionCount" class="layer-summary">未选择</span><button id="clearSelectionBtn" class="clear-selection" disabled>取消选择</button></span></div>
+        <div class="property-grid">
+          <label>X <input id="propX" type="number" step="any"></label>
+          <label>Y <input id="propY" type="number" step="any"></label>
+          <label>宽 <input id="propW" type="number" min="0" step="any"></label>
+          <label>高 <input id="propH" type="number" min="0" step="any"></label>
+        </div>
+        <label class="lock-ratio"><input id="lockRatio" type="checkbox"> 锁定宽高比例</label>
+        <button id="applyProps" class="property-apply" disabled>应用变换</button>
+        <div class="property-group-title">对齐</div>
+        <div class="icon-button-grid align-grid">
+          <button data-align="left" title="左对齐">左</button><button data-align="hcenter" title="水平居中">中</button><button data-align="right" title="右对齐">右</button>
+          <button data-align="top" title="顶对齐">上</button><button data-align="vcenter" title="垂直居中">中</button><button data-align="bottom" title="底对齐">下</button>
+        </div>
+        <div class="icon-button-grid distribute-grid">
+          <button data-distribute="horizontal">水平分布</button><button data-distribute="vertical">垂直分布</button>
+        </div>
+        <div class="property-group-title">布尔运算（矩形）</div>
+        <div class="icon-button-grid boolean-grid">
+          <button data-boolean="union">并集</button><button data-boolean="intersect">交集</button><button data-boolean="subtract">减去顶层</button>
+        </div>
+      </section>
+      <section class="measure-section">
+        <div class="panel-title">测量结果</div>
+        <div id="measureResult" class="measure-result"><span class="muted">选择左侧测量工具</span></div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="contextMenu" class="context-menu" role="menu" hidden></div>
+  <div id="modalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div id="modalTitle" class="modal-title">提示</div>
+      <div id="modalMessage" class="modal-message"></div>
+      <input id="modalInput" class="modal-input" type="text" />
+      <div class="modal-actions">
+        <button id="modalCancel" class="button">取消</button>
+        <button id="modalOk" class="button primary">确定</button>
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
